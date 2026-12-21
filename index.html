@@ -1,0 +1,145 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Signal Lab | Mechatronics Engineering</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f7;color:#132c40;font:15px/1.55 system-ui}header{background:#10283b;color:white;padding:18px 5%;display:flex;align-items:center;gap:18px}header b{font-size:22px}header span{color:#a8c6d2}main{max-width:1260px;margin:auto;padding:24px 4%}nav,.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}button,input,select{font:inherit;color:inherit;padding:8px 12px;border:1px solid #cad7de;background:white;border-radius:8px;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#008579}button.on,.primary{background:#00786c;color:white;border-color:#00786c}h1{font-size:clamp(24px,4vw,36px);margin:4px 0}h2{font-size:18px;margin:0 0 14px}small{font-weight:bold;letter-spacing:1.6px;color:#00786c}article,details{background:white;border:1px solid #dae4e9;border-radius:14px;padding:18px;margin-top:14px;min-width:0}summary{cursor:pointer;font-weight:bold}.grid{display:grid;grid-template-columns:310px minmax(0,1fr);gap:16px}label{display:block;margin:10px 0}input[type=number]{width:98px;padding:4px}input[type=range]{width:100%;padding:0;accent-color:#00786c}label .row{justify-content:space-between}#scope{background:#10283b;color:white}canvas{width:100%;display:block}#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin:14px 0}#metrics div{background:#203e54;padding:10px;border-radius:8px;color:#bdd5e2;font-size:13px}strong{display:block;font: bold 19px/1.8 monospace;color:white}#alert{color:#ffd181;margin:10px 0}.scroll{overflow:auto}table{border-collapse:collapse;white-space:nowrap;font:14px monospace}td,th{padding:10px;border-bottom:1px solid #d5e0e5;text-align:right}th{background:#eef5f6}textarea{width:100%;font:inherit;padding:10px}#flow{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:12px 0}#flow b{background:#e0f4ef;padding:6px 10px;border-radius:6px}p{margin:8px 0}#paper{display:none}
+@media(max-width:820px){.grid{display:flex;flex-direction:column;gap:0}#scope{order:-1}article{padding:12px}header span{font-size:12px}button{font-size:13px}}
+@media print{nav,button,details,#panel,#identity,textarea{display:none!important}#paper{display:block;white-space:pre-wrap}.grid{display:block}#scope{print-color-adjust:exact;-webkit-print-color-adjust:exact}.scroll{overflow:visible}table{white-space:normal;font-size:10px;width:100%}td,th{padding:3px}tr{break-inside:avoid}@page{size:landscape}}
+</style>
+<header><svg width="45" height="34" viewBox="0 0 45 34"><path d="M0 18H9L15 5L23 29L30 12L35 18H45" fill="none" stroke="#52e1bc" stroke-width="4"/></svg><b>Signal Lab</b><span>Mechatronics Engineering · Virtual laboratory</span></header>
+<main><nav></nav><br><small id=num></small><h1></h1><div id=aim></div><div id=flow></div>
+<details><summary>Lab manual · Theory, procedure &amp; pre-test</summary><div id=guide></div></details>
+<details><summary>Practice wiring · Match the terminals</summary><p>Connect each source to its destination, then check your patch leads.</p><div id=wires></div><button onclick="checkWires()">Check connections</button> <output id=feedback></output></details>
+<div class=grid><article id=panel><div class=row><h2 style="margin:auto auto auto 0">Bench controls</h2><button onclick="resetBench()">Reset</button></div><div id=controls></div></article>
+<article id=scope><div class=row><b id=chart></b><span style="margin-left:auto;color:#60e6c7">● SIMULATION</span></div><div id=metrics></div><canvas aria-label="Simulation graph"></canvas><div id=legend></div><div id=alert></div><div class=row><button class=primary onclick="record()">＋ Add reading</button><button style="color:#143248" onclick="sweep()">Run sweep</button><span id=status aria-live=polite></span></div></article></div>
+<article><h2>Observation notebook</h2><div id=identity class=row><input placeholder="Student name"><input placeholder="Register number"><input type=date></div><p id=paper></p><div class=scroll></div><p class=row><button onclick="rows.pop();table()">Undo last</button><button onclick="downloadCSV()">Export CSV</button><button class=primary onclick="report()">Print / Save PDF</button></p>
+<textarea placeholder="Record your result and explain any deviations…" rows=3></textarea></article>
+<details><summary>Post-test &amp; viva</summary><div id=post></div></details><p>Educational models · Readings stay in this tab until reload. Export before leaving.</p></main>
+<script>
+const $=s=>document.querySelector(s),PI=Math.PI,sin=Math.sin,fmt=x=>typeof x=='number'?+x.toPrecision(5):x
+const labs=[
+['Amplifier','Instrumentation amplifier','Verify differential gain and identify common-mode leakage and output saturation.','V₁ & V₂|Matched input pair + Rɢ|Unity subtractor|Meter',
+[['V₁ (V)',-1,1,.01,.1],['V₂ (V)',-1,1,.01,.3],['R (kΩ)',1,100,1,10],['Rg (kΩ)',.1,100,.1,2],['Rail ± (V)',5,15,1,12],['CMRR (dB)',40,120,5,80],['Ideal','Finite CMRR']],
+'G = 1 + 2R/Rg. Vout = G(V₂ − V₁) + G(V₁ + V₂)/(2 × 10^(CMRR/20)) in finite mode. Ideal mode removes leakage. Both use hard rail limits at the output only.',
+'Predict the default 2.2 V output. Sweep Rg and identify clipping. Set both inputs to 0.5 V and compare modes. Estimate common-mode gain from the output change with equal inputs.',
+'Which change raises gain?|Decrease Rg|Increase Rg','What does a flat section at the rail indicate?|Output saturation|Perfect rejection','Why is high input impedance useful with a bridge?',3,[.1,.2,.5,1,2,5,10,20,50,100]],
+['Active filters','Active high-pass & low-pass filters','Compare first-order frequency responses and measure the −3 dB cutoff.','Sine source|RC network|Non-inverting amplifier|AC analyser',
+[['Low-pass','High-pass'],['R (kΩ)',1,100,1,10],['C (nF)',1,1000,1,10],['Frequency (Hz)',1,1000000,1,1592],['Rf (kΩ)',0,100,1,10],['Ri (kΩ)',1,100,1,10],['Input peak (V)',.01,1,.01,.5]],
+'Low-pass uses series R and shunt C. High-pass swaps them. K = 1 + Rf/Ri, fc = 1/(2πRC), u = f/fc. H = K/(1+ju) or Kju/(1+ju). Ideal op-amp with unlimited swing and bandwidth.',
+'Sweep frequency for each mode. Find the frequency where the gain falls to 0.707 K. Double C and repeat. Compare phase at cutoff and slope in the stopband.',
+'Which passes DC?|Low-pass|High-pass','What happens to fc if R doubles?|It doubles|It halves','Why can gain in dB be positive at cutoff?',3,[1,10,100,500,1000,1592,2000,5000,10000,100000,1000000]],
+['LVDT','LVDT characteristics','Calibrate displacement sensitivity and observe phase reversal across null.','AC excitation|Moving core|Series-opposed coils|Synchronous detector',
+[['Position (mm)',-10,10,.1,2],['Excitation (V rms)',1,10,.1,5],['Sensitivity (mV/V/mm)',1,100,1,20],['Null offset (mV)',-50,50,1,0],['Linear','End effect']],
+'Signed output in mV = excitation × sensitivity × effective position + offset. End effect uses x(1 − 0.001x²) with x in mm. A negative result represents 180° reversal. The meter shows absolute RMS.',
+'Sweep the core from −10 to +10 mm. Estimate slope near zero from two readings. Enable end effect and compare the endpoints with the linear prediction. Add offset and locate the shifted null.',
+'What moves inside the coils?|Core|Amplifier','Which identifies direction at zero offset?|RMS magnitude alone|Phase relative to excitation','How would you distinguish offset from nonlinearity?',0,[-10,-8,-6,-4,-2,-1,0,1,2,4,6,8,10]],
+['Strain gauge','Strain gauge characteristics','Measure bridge sensitivity under tension and compression.','Strain ε|Resistive gauges|Wheatstone bridge|Amplifier',
+[['Quarter','Half','Full'],['Strain (µε)',-3000,3000,10,500],['Gauge factor',1,5,.01,2],['Resistance (Ω)',100,1000,1,350],['Excitation (V)',1,10,.1,5],['Gain',1,500,1,100]],
+'d = GF × ε × 10⁻⁶ for input in microstrain. Left upper/lower arms are R(1+d) and R (quarter) or R(1−d) (half/full). Right arms are R and R, or R(1−d) and R(1+d) for full. Vbridge = Vex × (right divider fraction − left divider fraction). Ideal gain.',
+'Sweep strain in each configuration. Compare bridge output at 500 µε. Calculate ΔR and sensitivity. Reverse the strain and check whether the quarter bridge is exactly symmetric.',
+'What does GF relate to strain?|Fractional resistance change|Supply voltage','Which gives the largest output here?|Quarter bridge|Full bridge','Why does nominal resistance affect ΔR but cancel in the divider ratio?',1,[-3000,-2000,-1000,-500,0,500,1000,2000,3000]],
+['DAQ','Data acquisition system','Explore sampling, aliasing, clipping and ADC resolution.','Sine wave|Optional RC filter|Sample & hold|Bipolar ADC',
+[['Signal (Hz)',10,1000,10,100],['Sampling (S/s)',100,10000,100,1000],['Amplitude (V)',.1,10,.1,3],['Resolution (bits)',2,16,1,8],['Range ± (V)',1,10,1,5],['Bypass','RC enabled'],['RC cutoff (Hz)',10,2000,10,200]],
+'Nyquist requires fs > 2f for this tone. Folded frequency = |f − round(f/fs)fs|. LSB = 2 × range / 2ᴺ. Codes use floor with saturation and midpoint reconstruction. RC mode applies a first-order low-pass before sampling.',
+'Set f to 700 Hz and fs to 1000 S/s. Compare the sampled trace with the input. Sweep fs. Reduce resolution to 3 bits. Increase amplitude above range and test RC attenuation. A single RC stage cannot guarantee alias removal.',
+'Which sets the number of ADC codes?|Bit depth|Sampling rate','Where does 700 Hz fold at 1000 S/s?|700 Hz|300 Hz','Why can a digital filter after sampling fail to remove aliasing?',1,[100,200,300,500,1000,1500,2000,5000,10000]]
+]
+let i,L,v,rows,result
+const books=labs.map(()=>({rows:[],notes:''})),defaults=()=>L[4].map(a=>a.length===5?a[4]:0)
+$('nav').innerHTML=labs.map((a,j)=>'<button onclick="openLab('+j+')">0'+(j+1)+'  '+a[0]+'</button>').join('')
+$('input[type=date]').valueAsDate=new Date()
+function quiz(q,right){
+let [title,...opts]=q.split('|')
+return '<p>'+title+'</p>'+opts.map((a,j)=>'<button onclick="this.parentNode.querySelector(\'output\').value=\''+(right===j?'Correct':'Try again')+'\'">'+a+'</button> ').join('')+'<output></output>'}
+function openLab(j){
+if(L){books[i].notes=$('textarea').value;books[i].v=v}
+i=j;L=labs[i];rows=books[i].rows;v=books[i].v||defaults();$('textarea').value=books[i].notes
+document.querySelectorAll('nav button').forEach((b,k)=>b.classList.toggle('on',k===i))
+$('#num').textContent='EXPERIMENT 0'+(i+1)+' / 05';$('h1').textContent=L[1];$('#aim').textContent=L[2]
+$('#flow').innerHTML=L[3].split('|').map(a=>'<b>'+a+'</b>').join(' → ')
+$('#guide').innerHTML='<p>'+L[5]+'</p><ol>'+L[6].split('. ').map(s=>'<li>'+s+'</li>').join('')+'</ol><div>'+quiz(L[7],0)+'</div>'
+$('#post').innerHTML='<div>'+quiz(L[8],i?1:0)+'</div><p>Viva · '+L[9]+'</p>'
+let links=[
+['V₁ source|A1 non-inverting input','V₂ source|A2 non-inverting input','Rg from A1 inverting node|A2 inverting node','A2 output via resistor|Subtractor positive branch'],
+['RC junction|Op-amp positive input','Rf from output|Op-amp negative input','Ri from negative input|Ground','Generator|Series component'],
+['AC source|Primary coil','Opposed secondary pair|Detector signal input','Excitation reference|Detector reference input','Detector output|DC meter'],
+['Excitation +|Bridge top','Excitation return|Bridge bottom','Right midpoint|Amplifier +','Left midpoint|Amplifier −'],
+['Sensor|Conditioner input','Conditioner output|Anti-alias filter input','Filter output|Sample and hold input','Held voltage|ADC input']
+][i].map(x=>x.split('|'))
+$('#wires').innerHTML=links.map(([name],j)=>'<label>'+name+' → <select onchange="document.getElementById(&quot;feedback&quot;).value= &quot;&quot;"><option value="">Choose terminal</option>'+[2,0,3,1].map(k=>'<option value="'+k+'">'+links[k][1]+'</option>').join('')+'</select></label>').join('')
+$('#feedback').value=''
+controls();table()}
+function checkWires(){let score=0;document.querySelectorAll('#wires select').forEach((el,j)=>{let ok=el.value===String(j);score+=ok;el.style.borderColor=ok?'teal':'crimson';el.setAttribute('aria-invalid',!ok)});$('#feedback').value=score+' / 4 correct'}
+function resetBench(){v=defaults();controls()}
+function controls(){
+$('#controls').innerHTML=L[4].map((a,j)=>{
+let attrs=' min="'+a[1]+'" max="'+a[2]+'" step="'+a[3]+'" value="'+v[j]+'" aria-label="'+a[0]+'"'
+return a.length===5?'<label><span class=row>'+a[0]+'<input type=number '+attrs+' onchange="edit(this,'+j+')"></span><input type=range '+attrs+' oninput="edit(this,'+j+')"></label>':'<label>Mode <select onchange="v['+j+']=this.selectedIndex;update()">'+a.map((s,k)=>'<option '+(k===v[j]?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'}).join('')
+update()}
+function edit(el,j){let pair=el.closest('label').querySelectorAll('input');pair[1].value=el.value||v[j];pair[0].value=pair[1].value;v[j]=+pair[1].value;update()}
+function model(p){
+let [a,b,c,d,e,f,g]=p,m,fn,x0,x1,x,axis,w='',names,pts=[]
+if(i===0){
+let G=1+2*c/d,h=g?G*10**(-f/20):0,out=t=>G*(t-a)+h*(a+t)/2,clip=t=>Math.max(-e,Math.min(e,out(t)))
+m={'Gain':G,'ΔV (V)':b-a,'Leakage (V)':h*(a+b)/2,'Output (V)':clip(b)}
+if(Math.abs(out(b))>=e)w='Output at rail · reduce gain or differential input.'
+fn=t=>[clip(t)];x0=-1;x1=1;x=b;axis='V₂ (V)';names=['Output (V)']}
+if(i===1){
+let fc=1e6/(2*PI*b*c),K=1+e/f,H=t=>K*(a?t/fc:1)/Math.hypot(1,t/fc)
+m={'Cutoff (Hz)':fc,'Gain (dB)':20*Math.log10(H(d)),'Phase (°)':90*a-Math.atan(d/fc)*180/PI,'Peak (V)':g*H(d)}
+fn=t=>[20*Math.log10(H(10**t)),20*Math.log10(K/Math.SQRT2)]
+x0=0;x1=6;x=Math.log10(d);axis='Frequency (Hz · log)';names=['Gain (dB)','Cutoff level (dB)']}
+if(i===2){
+let y=t=>b*c*t*(1-e*.001*t*t)+d
+m={'Signed (mV)':y(a),'RMS (mV)':Math.abs(y(a)),'Phase (°)':Math.abs(y(a))<1e-10?'—':y(a)<0?180:0,'Slope (mV/mm)':b*c*(1-e*.003*a*a)}
+fn=t=>[y(t),Math.abs(y(t))];x0=-10;x1=10;x=a;axis='Core position (mm)';names=['Signed (mV)','RMS (mV)']}
+if(i===3){
+let y=t=>{let z=t*c*1e-6;return 1000*e*(a===0?z/(4+2*z):a===1?z/2:z)}
+m={'ΔR (Ω)':d*c*b*1e-6,'Bridge (mV)':y(b),'Output (V)':y(b)*f/1000}
+fn=t=>[y(t)];x0=-3000;x1=3000;x=b;axis='Strain (µε)';names=['Bridge (mV)']}
+if(i===4){
+let q=2*e/2**d,A=c/Math.hypot(1,f*a/g),phi=Math.atan(f*a/g),wave=t=>A*sin(2*PI*a*t-phi)
+x0=0;x1=1000*Math.min(4/a,80/b);axis='Time (ms)'
+for(let k=0;k<=x1*b/1000+1e-8;k++){
+let u=wave(k/b),code=Math.min(2**d-1,Math.max(0,Math.floor((u+e)/q)))
+pts.push([1000*k/b,(code+.5)*q-e,code])}
+m={'Folded (Hz)':Math.abs(a-Math.round(a/b)*b),'LSB (mV)':1000*q,'ADC peak in (V)':A,'First code':pts[0][2]}
+w=(b<=2*a?'Nyquist condition violated. ':'')+(A>e?'Input exceeds ADC range. ':'')+'Dots show reconstructed samples. Lines connect samples for readability.'
+fn=t=>[wave(t/1000)];names=['ADC input (V)','Samples (V)']}
+return {m,fn,x0,x1,x,axis,names,w,pts}}
+function update(){
+result=model(v)
+$('#metrics').innerHTML=Object.entries(result.m).map(([k,y])=>'<div>'+k+'<strong>'+fmt(y)+'</strong></div>').join('')
+$('#alert').textContent=result.w;draw()}
+function draw(){
+let {fn,x0,x1,x,axis,names,pts}=result,cv=$('canvas'),W=Math.max(290,cv.clientWidth),H=285
+cv.width=W*2;cv.height=H*2;cv.style.height=H+'px'
+let ctx=cv.getContext('2d');ctx.scale(2,2)
+let curves=fn(x0).map((_,j)=>Array.from({length:601},(_,k)=>{let t=x0+(x1-x0)*k/600;return [t,fn(t)[j]]}))
+if(pts.length)curves.push(pts)
+let ys=curves.flat().map(p=>p[1]),lo=Math.min(0,...ys),hi=Math.max(0,...ys),pad=(hi-lo)*.08||1;lo-=pad;hi+=pad
+let X=t=>62+(W-85)*(t-x0)/(x1-x0),Y=y=>12+226*(hi-y)/(hi-lo),colors=['#54e4c6','#ffc367']
+function line(p,color,width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();p.forEach(([u,y])=>ctx.lineTo(X(u),Y(y)));ctx.stroke()}
+function dot(t,y,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(X(t),Y(y),4,0,7);ctx.fill()}
+ctx.font='11px monospace';ctx.fillStyle='#bed4e3'
+let n=W<450?3:6
+for(let k=0;k<=n;k++){
+let t=x0+k*(x1-x0)/n,y=lo+k*(hi-lo)/n
+line([[t,lo],[t,hi]],'#29475b');line([[x0,y],[x1,y]],'#29475b')
+ctx.textAlign='right';ctx.fillText(+y.toPrecision(3),56,Y(y)+4);ctx.textAlign='center';ctx.fillText(i===1?['1','10','100','1k','10k','100k','1M'][k*6/n]:+t.toPrecision(3),X(t),256)}
+ctx.fillText(axis,W/2+18,279);line([[x0,0],[x1,0]],'#688196')
+curves.forEach((p,j)=>{ctx.setLineDash(j&&i!==4?[5,5]:[]);line(p,colors[j],j?1.6:2.5)})
+ctx.setLineDash([])
+if(x!==undefined){line([[x,lo],[x,hi]],'#fff');dot(x,fn(x)[0],'white')}
+pts.forEach(p=>dot(p[0],p[1],colors[1]))
+$('#chart').textContent=['Transfer characteristic','Magnitude response','Displacement calibration','Bridge calibration','Sampled waveform'][i]
+$('#legend').innerHTML=names.map((s,j)=>'<span style="color:'+colors[j]+'">● '+s+'</span>').join('　')}
+function reading(p){return [...L[4].map((a,k)=>a.length===5?p[k]:a[p[k]]),...Object.values(model(p).m).map(fmt)]}
+function record(){rows.push(reading(v));table()}
+function sweep(){for(let z of L[11]){let p=v.slice();p[L[10]]=z;rows.push(reading(p))}table()}
+function headings(){return [...L[4].map(a=>a.length===5?a[0]:'Mode'),...Object.keys(result.m)]}
+function table(){
+$('#status').textContent=rows.length+' readings'
+$('.scroll').innerHTML=rows.length?'<table><tr><th>#</th>'+headings().map(h=>'<th>'+h+'</th>').join('')+'</tr>'+rows.map((r,k)=>'<tr><td>'+(k+1)+'</td>'+r.map(y=>'<td>'+y+'</td>').join('')+'</tr>').join('')+'</table>':'Add a reading or run a sweep of '+L[4][L[10]][0]+'.'}
+function downloadCSV(){if(!rows.length)record();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[headings(),...rows].map(r=>r.join(',')).join('\n')],{type:'text/csv'}));a.download='experiment-0'+(i+1)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function report(){$('#paper').textContent=Array.from(document.querySelectorAll('#identity input'),a=>a.value).join('   ')+'\n'+$('textarea').value;window.print()}
+openLab(0);window.onresize=draw
+</script></html>
